@@ -1,4 +1,4 @@
-# Running world records: envelope model
+# World records, individual power laws and the speed–endurance trade-off in running
 
 Code for the paper on running world records as the upper envelope of individual power laws
 with a speed--endurance trade-off. It fits our power-law envelope and the IHC and Log2 envelopes of
