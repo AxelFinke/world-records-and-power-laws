@@ -17,24 +17,20 @@ source(here::here("src", "other_models.R"))   # IHC and Log2 envelopes
 # Some global parameters
 # ============================================================ #
 
-time_breaks <- c(10, 60, 600, 3600, 7200)
 velocity_ylim <- c(5, 11)
 distance_xlim <- c(100, 50000)
 distance_xlim_plot <- c(80, 50000) # Figure 1 only: leaves room for the 100 m world record (grey dot in panel (a))
 distance_breaks <- c(100, 1000, 10000)
 G <- 1000
-time_grid <- seq(from = 10, to = 8000, length = G)
 distance_grid <- seq(from = 10, to = 1.5 * distance_xlim[2], length = G) # beyond the right boundary of the plot region (coord_cartesian expands the limits by 5 % on the log scale)
 
 discipline_levels <- c(
   "200 Metres","400 Metres","800 Metres","1500 Metres","5000 Metres","10,000 Metres","Half Marathon","Marathon"
 ) # used for fitting the envelope model
-discipline_labels <- discipline_levels
 discipline_colours <- viridisLite::viridis(length(discipline_levels))
 
 discipline_labels_short <- str_replace(discipline_levels, " Metres", "\\\\,m")
 
-# individual_discipline_levels <- discipline_levels # used for the power-law fitted to individual athletes' data
 
 individual_discipline_levels <- c(discipline_levels, "200 Metres Short Track",
 "400 Metres Short Track","800 Metres Short Track",
@@ -468,7 +464,6 @@ bold_min <- function(x, digits = 1) {
 
 # Row order of the table; the individual curves (personal records) exist for the envelopes only
 table_models <- c("env_pl", "ihc", "log2", "pl")
-table_individual <- c(env_pl = "env_pl", ihc = "ihc", log2 = "log2") # model -> individual_model
 
 wr_error_tbl <- fit_summary_tbl %>%
   mutate(model = as.character(factor(model, levels = model_labels, labels = model_levels))) %>%
@@ -672,13 +667,8 @@ curve_colour_values <- c(
   setNames(model_colours, envelope_key(model_levels))
 )
 
-# Sexes shown by the figures built with with_labels(); changed temporarily by save_variants()
-active_sexes <- sex_levels
-
 with_labels <- function(tbl) {
-  tbl %>%
-    filter(sex %in% active_sexes) %>%
-    mutate(sex = factor(sex, levels = sex_levels, labels = sex_labels))
+  tbl %>% mutate(sex = factor(sex, levels = sex_levels, labels = sex_labels))
 }
 
 # theme: legend inside the plot region, anchored at its top-right corner at (x, y)
@@ -696,25 +686,11 @@ inside_legend <- function(x = 0.985, y = 0.86, title_size = 8, text_size = 6.5, 
   )
 }
 
-# Saves three versions of a figure that is built by build() (which must use with_labels()):
-#   <fig_name>     both sexes, full text width (2 * width_default); wide_theme is added
-#   <fig_name>_f   women only, single-subfigure size (width_default x height_default); small_theme is added
-#   <fig_name>_m   men only, same size
-# (small = FALSE: only the first, full-width version)
-save_variants <- function(build, fig_name, wide_height = fig_height, wide_theme = list(), small_theme = inside_legend(), small = TRUE) {
-  variants <- c(
-    list(list(suffix = "", sexes = sex_levels, width = fig_width, height = wide_height, th = wide_theme)),
-    if (small) lapply(sex_levels, function(sx) {
-      list(suffix = paste0("_", sx), sexes = sx, width = width_default, height = height_default, th = small_theme)
-    })
-  )
-  for (v in variants) {
-    active_sexes <<- v$sexes
-    build() + v$th -> p
-    print(p)
-    p %>% save_figure(fig_name = paste0(fig_name, v$suffix), width = v$width, height = v$height)
-  }
-  active_sexes <<- sex_levels
+# Prints and saves a figure (both sexes, full text width) that is built by build() (which uses with_labels())
+save_wide <- function(build, fig_name, height = fig_height) {
+  build() -> p
+  print(p)
+  p %>% save_figure(fig_name = fig_name, width = fig_width, height = height)
 }
 
 
@@ -724,7 +700,6 @@ save_variants <- function(build, fig_name, wide_height = fig_height, wide_theme 
 # (The single power law is shown in the residuals figure below.)
 
 envelope_models <- c("env_pl", "ihc", "log2")
-envelope_models_idx <- match(envelope_models, model_levels)
 
 build_world_records_models <- function() {
   world_records_tbl %>%
@@ -751,7 +726,7 @@ build_world_records_models <- function() {
 }
 
 # all four models, legend outside on the right (like the residuals figure); no single-sex versions
-save_variants(build_world_records_models, "world_records_models", wide_height = 3.2, small = FALSE)
+save_wide(build_world_records_models, "world_records_models", height = 3.2)
 
 
 # ------------------------------------------------------------ #
@@ -787,7 +762,7 @@ build_residuals <- function() {
     theme_classic()
 }
 
-save_variants(build_residuals, "residuals", wide_height = 3.2, small = FALSE) # legend outside on the right
+save_wide(build_residuals, "residuals", height = 3.2) # legend outside on the right
 
 
 # ------------------------------------------------------------ #
@@ -1212,7 +1187,7 @@ build_fitted <- function() {
     theme_classic()
 }
 
-save_variants(build_fitted, "individual_curves_fitted", small = FALSE)
+save_wide(build_fitted, "individual_curves_fitted")
 
 
 # ------------------------------------------------------------ #
@@ -1466,7 +1441,7 @@ build_manifold <- function() {
 }
 
 # (the points are labelled directly; the legend says what the curve and the points are; only the combined figure)
-save_variants(build_manifold, "manifold", wide_height = 3.4, small = FALSE)
+save_wide(build_manifold, "manifold", height = 3.4)
 
 
 
@@ -1520,292 +1495,3 @@ date_weighting_tbl <- individual_athletes_tbl %>%
   summarise(n_records = n(), n_effective = effective_n(w), .groups = "drop")
 cat("median over athletes: records", median(date_weighting_tbl$n_records),
     "| effective", round(median(date_weighting_tbl$n_effective), 1), "\n")
-
-
-
-
-# ============================================================ #
-# LEGACY (not run): earlier analyses of the log-log quadratic ("Log2")
-# envelope, leave-one-record-out checks and the out-of-range (ultra) check.
-# Kept verbatim from the previous version of this file. NOTE: they use the
-# OLD model names (e.g. model == "envelope"); the new names are in utils.R
-# ("envelope" -> "env_pl", "cp" -> "hyp"), and miles_in_m, mph_per_ms and
-# arcsch() are now defined in other_models.R.
-# ============================================================ #
-#
-#
-#
-# # ============================================================ #
-# # Quadratic-in-log-log envelope (Yinger's power-law special case)
-# # vs. our envelope model, fitted to the world records only
-# # ============================================================ #
-# # Yinger's "Log2" family: individual curves are power laws whose
-# # log-log intercept is quadratic in the slope  =>  the envelope is
-# # a parabola in (log D, log V).
-# #   unconstrained:   log V = b0 + b1 * x + b2 * x^2,  x = log(D)
-# #   Yinger (c1 = 0): log V = b0 + b2 * x^2,           x = log(D / unit)
-# #                    (vertex fixed at D = unit => depends on the unit)
-# # A valid UPPER envelope of power laws needs b2 > 0 (convex).
-#
-# miles_in_m <- 1609.344
-# units_m    <- c("1 m" = 1, "1 km" = 1000, "1 mile" = miles_in_m)
-#
-# quad_summary_tbl <- map_dfr(sex_levels, function(sx) {
-#   d <- world_records_tbl %>% filter(sex == sx)
-#   n <- nrow(d)
-#
-#   sse_env <- sum((d$log_velocity - compute_log_velocity(d$log_distance, theta_list[[sx]]))^2)
-#   fit_q   <- lm(log_velocity ~ log_distance + I(log_distance^2), data = d)
-#   b       <- unname(coef(fit_q))
-#   vertex  <- if (b[3] != 0) exp(-b[2] / (2 * b[3])) else NA_real_
-#
-#   fits_c1 <- imap_dfr(units_m, function(u, u_name) {
-#     fit_c <- lm(log_velocity ~ I(log(distance / u)^2), data = d)
-#     tibble(
-#       model = paste0("quadratic, vertex fixed at ", u_name),
-#       k = 2, sse = sum(residuals(fit_c)^2),
-#       b2 = unname(coef(fit_c)[2]), vertex_m = u
-#     )
-#   })
-#
-#   bind_rows(
-#     tibble(model = "envelope (ours)", k = 4, sse = sse_env, b2 = NA_real_, vertex_m = NA_real_),
-#     tibble(model = "quadratic, free vertex", k = 3, sse = sum(residuals(fit_q)^2),
-#            b2 = b[3], vertex_m = vertex),
-#     fits_c1
-#   ) %>%
-#     mutate(
-#       sex = sx, n = n,
-#       rmse_log = sqrt(sse / n),   # roughly relative error in velocity
-#       aic = n * log(sse / n) + 2 * k
-#     ) %>%
-#     select(sex, model, k, sse, rmse_log, aic, b2, vertex_m)
-# })
-# print(quad_summary_tbl, n = Inf, width = Inf)
-# # Read: b2 > 0 convex (valid upper envelope), b2 < 0 concave (only a
-# # *lower* envelope of power laws). vertex_m = distance (m) where the
-# # fitted parabola turns around; it should lie far beyond the marathon
-# # (42195 m) for the model to be usable.
-#
-# # ------------------------------------------------------------ #
-# # Curves on the grid and implied (speed, endurance) at each record
-# # ------------------------------------------------------------ #
-# quad_curves_tbl <- map_dfr(sex_levels, function(sx) {
-#   d <- world_records_tbl %>% filter(sex == sx)
-#   fit_q <- lm(log_velocity ~ log_distance + I(log_distance^2), data = d)
-#   b <- unname(coef(fit_q))
-#   # Valid power-law tangents need slope <= 0, so the upper envelope is the
-#   # parabola up to its vertex and constant (E = 1) beyond it.
-#   x_vertex <- if (b[3] > 0) -b[2] / (2 * b[3]) else Inf
-#   x_eval   <- pmin(log(distance_grid), x_vertex)
-#   tibble(
-#     sex = sx, distance = distance_grid,
-#     velocity = exp(predict(fit_q, newdata = tibble(log_distance = x_eval))),
-#     model = "quadratic"
-#   )
-# })
-#
-# quad_implied_tbl <- map_dfr(sex_levels, function(sx) {
-#   d <- world_records_tbl %>% filter(sex == sx)
-#   fit_q <- lm(log_velocity ~ log_distance + I(log_distance^2), data = d)
-#   b <- unname(coef(fit_q))
-#   x <- d$log_distance
-#   s <- b[2] + 2 * b[3] * x                  # tangent slope = 1 - 1/E
-#   E <- 1 / (1 - s)                          # valid in (0, 1] only if s <= 0
-#   a <- fitted(fit_q) - s * x                # tangent intercept = log(S) / E
-#   imp_env <- compute_implied_parameters(d$distance, theta_list[[sx]])
-#   tibble(
-#     sex = sx, discipline = d$discipline, distance = d$distance,
-#     endurance_quad = E, speed_quad = exp(E * a),
-#     endurance_env = imp_env$endurance, speed_env = imp_env$speed
-#   )
-# })
-# print(quad_implied_tbl, n = Inf, width = Inf)
-#
-# # ------------------------------------------------------------ #
-# # Plot: records, envelope model, quadratic (log-log axes)
-# # ------------------------------------------------------------ #
-# bind_rows(
-#   model_curves_tbl %>% filter(model == "envelope") %>% select(sex, distance, velocity, model),
-#   quad_curves_tbl
-# ) %>%
-#   ggplot(aes(x = distance, y = velocity, colour = model)) +
-#   geom_line() +
-#   geom_point(data = world_records_tbl, aes(x = distance, y = velocity),
-#              inherit.aes = FALSE, colour = "black") +
-#   facet_wrap(~ sex) +
-#   scale_x_log10() + scale_y_log10() +
-#   labs(x = "Distance (m)", y = "Velocity (m/s)", colour = NULL)
-#
-#
-# # ------------------------------------------------------------ #
-# # Which model's implied individual power laws are closer to the
-# # separately fitted ones (separate_pl_parameters_tbl)?
-# # ------------------------------------------------------------ #
-# log_pl <- function(d, S, E) log(S) / E + (1 - 1 / E) * log(d)
-#
-# mean_log_gap <- function(distance, S1, E1, S2, E2, k = 3, n = 50) {
-#   d <- exp(seq(log(distance / k), log(distance * k), length.out = n))
-#   mean(abs(log_pl(d, S1, E1) - log_pl(d, S2, E2)))
-# }
-#
-# compare_individual_tbl <- quad_implied_tbl %>%
-#   left_join(
-#     separate_pl_parameters_tbl %>%
-#       rename(speed_sep = speed, endurance_sep = endurance),
-#     by = c("discipline", "sex")
-#   ) %>%
-#   filter(!is.na(speed_sep)) %>%
-#   rowwise() %>%
-#   mutate(
-#     gap_env  = mean_log_gap(distance, speed_env,  endurance_env,  speed_sep, endurance_sep),
-#     gap_quad = mean_log_gap(distance, speed_quad, endurance_quad, speed_sep, endurance_sep)
-#   ) %>%
-#   ungroup()
-#
-# print(compare_individual_tbl %>%
-#         select(sex, discipline, endurance_sep, endurance_env, endurance_quad,
-#                gap_env, gap_quad),
-#       n = Inf, width = Inf)
-#
-# compare_individual_tbl %>%
-#   group_by(sex) %>%
-#   summarise(
-#     mean_gap_env  = mean(gap_env),
-#     mean_gap_quad = mean(gap_quad),
-#     n_env_closer  = sum(gap_env < gap_quad),
-#     n = n()
-#   ) %>%
-#   print()
-#
-#
-#
-#
-#
-#
-#
-# # ============================================================ #
-# # Leave-one-record-out: boundary stability of
-# #   - ours (envelope), - free-vertex quadratic, - Yinger's IHC
-# # ============================================================ #
-# arcsch     <- function(d) log((1 + sqrt(1 + d^2)) / d)
-# mph_per_ms <- 2.236936
-# # miles_in_m is defined in the previous block (1609.344)
-#
-# # Quadratic in log-log, restricted to valid power-law tangents
-# # (slope <= 0): parabola up to its vertex, constant (E = 1) beyond.
-# fit_quad_wr <- function(d) {
-#   fit <- lm(log_velocity ~ log_distance + I(log_distance^2), data = d)
-#   b <- unname(coef(fit))
-#   x_vertex <- if (b[3] > 0) -b[2] / (2 * b[3]) else Inf
-#   list(
-#     vertex_m  = exp(x_vertex),
-#     log_vel   = function(x) unname(predict(fit, newdata = tibble(log_distance = pmin(x, x_vertex)))),
-#     endurance = function(x) {
-#       s <- b[2] + 2 * b[3] * pmin(x, x_vertex)   # slope = 1 - 1/E
-#       1 / (1 - s)
-#     }
-#   )
-# }
-#
-# # Yinger's IHC model: speed (mph) regressed on arcsch(distance in miles)
-# fit_ihc_wr <- function(d) {
-#   dd  <- tibble(v = d$velocity * mph_per_ms, ihc = arcsch(d$distance / miles_in_m))
-#   fit <- lm(v ~ ihc, data = dd)
-#   list(
-#     alpha_ms = unname(coef(fit)[1]) / mph_per_ms,   # asymptotic speed (m/s)
-#     log_vel  = function(x) {
-#       v_mph <- unname(predict(fit, newdata = tibble(ihc = arcsch(exp(x) / miles_in_m))))
-#       log(v_mph / mph_per_ms)
-#     }
-#   )
-# }
-#
-# ref_distances <- c(10000, 42195)
-#
-# loo_tbl <- map_dfr(sex_levels, function(sx) {
-#   d_all <- world_records_tbl %>% filter(sex == sx)
-#
-#   map_dfr(c("(none)", d_all$discipline), function(left_out) {
-#     d    <- if (left_out == "(none)") d_all else d_all %>% filter(discipline != left_out)
-#     held <- d_all %>% filter(discipline == left_out)      # 0 rows if nothing left out
-#     x_h  <- if (nrow(held) == 1) held$log_distance else NA_real_
-#     y_h  <- if (nrow(held) == 1) held$log_velocity else NA_real_
-#
-#     q  <- fit_quad_wr(d)
-#     ih <- fit_ihc_wr(d)
-#
-#     theta <- tryCatch(fit_envelope_model(d$log_distance, d$log_velocity)$par,
-#                       error = function(e) rep(NA_real_, 4))
-#     env_E <- tryCatch(compute_implied_parameters(ref_distances, theta)$endurance,
-#                       error = function(e) rep(NA_real_, 2))
-#     env_pred <- tryCatch(compute_log_velocity(x_h, theta), error = function(e) NA_real_)
-#
-#     tibble(
-#       sex = sx, left_out = left_out,
-#       model = c("envelope (ours)", "quadratic", "IHC (Yinger)"),
-#       E_10km     = c(env_E[1], q$endurance(log(ref_distances[1])), NA_real_),
-#       E_marathon = c(env_E[2], q$endurance(log(ref_distances[2])), NA_real_),
-#       vertex_m   = c(NA_real_, q$vertex_m, NA_real_),
-#       asymptote_ms = c(NA_real_, NA_real_, ih$alpha_ms),
-#       pred_err   = c(env_pred - y_h, q$log_vel(x_h) - y_h, ih$log_vel(x_h) - y_h)
-#     )
-#   })
-# })
-#
-# print(loo_tbl, n = Inf, width = Inf)
-#
-# rng_min <- function(x) if (all(is.na(x))) NA_real_ else min(x, na.rm = TRUE)
-# rng_max <- function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE)
-#
-# loo_summary_tbl <- loo_tbl %>%
-#   group_by(sex, model) %>%
-#   summarise(
-#     E_10km_min     = rng_min(E_10km),     E_10km_max     = rng_max(E_10km),
-#     E_marathon_min = rng_min(E_marathon), E_marathon_max = rng_max(E_marathon),
-#     vertex_min     = rng_min(vertex_m),   vertex_max     = rng_max(vertex_m),
-#     loo_rmse       = sqrt(mean(pred_err^2, na.rm = TRUE)),
-#     loo_max_abs    = max(abs(pred_err), na.rm = TRUE),
-#     .groups = "drop"
-#   )
-# print(loo_summary_tbl, n = Inf, width = Inf)
-#
-#
-#
-#
-#
-#
-# # ------------------------------------------------------------ #
-# # Out-of-range check: 50 km and 100 km road records
-# # (requires fit_quad_wr(), fit_ihc_wr() from the leave-one-out block)
-# # ------------------------------------------------------------ #
-# ultra_wr_tbl <- tribble(
-#   ~sex, ~distance, ~time,
-#   "m",  50000,   9523,    # 2:38:43 Albertson
-#   "m",  100000,  21935,   # 6:05:35 Sorokin
-#   "f",  50000,   10794,   # 2:59:54 Linden (mixed); women-only 3:00:30 Seifu = 10830 s
-#   "f",  100000,  23591    # 6:33:11 Abe
-# ) %>%
-#   mutate(velocity_obs = distance / time)
-#
-# ultra_distances <- c(50000, 100000)
-#
-# ultra_pred_tbl <- map_dfr(sex_levels, function(sx) {
-#   d  <- world_records_tbl %>% filter(sex == sx)
-#   q  <- fit_quad_wr(d)
-#   ih <- fit_ihc_wr(d)
-#   x  <- log(ultra_distances)
-#   tibble(
-#     sex = sx, distance = ultra_distances,
-#     velocity_env  = compute_velocity(ultra_distances, theta_list[[sx]]),
-#     velocity_quad = exp(q$log_vel(x)),
-#     velocity_ihc  = exp(ih$log_vel(x))
-#   )
-# }) %>%
-#   left_join(ultra_wr_tbl, by = c("sex", "distance")) %>%
-#   mutate(
-#     err_env  = log(velocity_env  / velocity_obs),
-#     err_quad = log(velocity_quad / velocity_obs),
-#     err_ihc  = log(velocity_ihc  / velocity_obs)
-#   )
-# print(ultra_pred_tbl, width = Inf)

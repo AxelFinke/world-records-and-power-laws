@@ -38,12 +38,6 @@ compute_submodel <- function(log_distance, theta) {
   exp(log(A2 / A1) + (p1 - p2) * log_distance)
 }
 
-# distance at which the power law with index lambda touches the envelope
-compute_touching_distance <- function(submodel, theta) {
-  A1 <- theta[1]; p1 <- theta[2]; A2 <- theta[3]; p2 <- theta[4]
-  exp((log(submodel) + log(A1 / A2)) / (p1 - p2))
-}
-
 compute_exponent <- function(submodel, theta) { # p_lambda = 1 / E_lambda - 1
   p1 <- theta[2]; p2 <- theta[4]
   (p1 + submodel * p2) / (1 + submodel)

@@ -37,22 +37,9 @@ dir.create(figure_path_default, showWarnings = FALSE, recursive = TRUE) # the fo
 theme_set(theme_classic())
 
 
-hyp_col <- "#D55E00" # gg_colour_hue(2)[1]
-pow_col <- "#0072B2" # gg_colour_hue(2)[2]
-lin_col <- hyp_col
-band_col <- "#009E73"
+pow_col <- "#0072B2"
 
-data_shape <- 19
-data_ignored_shape <- 4
-
-
-band_alpha <- 0.35
-
-linewidth_default <- 1.4
 lineheight_default <- 0.9
-
-severe_col <- "grey30" # "darkred"
-heavy_col  <- "grey30" # "darkblue"
 
 # ============================================================ #
 # Names, labels, colours and line types of the models
@@ -111,66 +98,8 @@ individual_model_labels_alt <- c(
   separate_pl = "Power law\n(fitted to personal records)"
 )
 
-time_legend_title_default <- "Time to exhaustion [min]"
-power_legend_title_default <- "Power [J/s]"
-model_legend_title_default <- "Model"
-metabolic_response_legend_title_default <- "Physiologial response"
-
-convert_time_to_power_hyp <- function(time, cp, wprime) {
-  ifelse(time > 0, wprime / time + cp, NA_real_)
-}
-convert_time_to_power_pow <- function(time, speed, endurance) {
-  ifelse(time > 0, speed * time^(endurance - 1), NA_real_)
-}
-convert_power_to_time_pow <- function(power, speed, endurance) {
-  ifelse(power > 0, (power / speed)^(1 / (endurance - 1)), NA_real_)
-}
-convert_power_to_time_hyp <- function(power, cp, wprime) {
-  ifelse(power > cp, wprime / (power - cp), NA_real_)
-}
-#
-# evaluate_ode_solution <- function(t, p, y0 = 0) {
-#   theta <- function(p) {
-#     1 / p
-#   }
-#   mu <- function(p) {
-#   #   (p / 400)^10
-#   #   exp(p / 35)
-#     exp(p / 20) / 10000
-#   }
-#   mu(p) + (y0 - mu(p)) * exp(-theta(p) * t^(1.1))
-# }
-
-# evaluate_ode_solution <- function(t, p, y0 = 0) {
-#   theta <- function(p) {
-#     1 / p^1.2
-#   }
-#   mu <- function(p) {
-#   #   (p / 400)^10
-#   #   exp(p / 35)
-#     exp(p / 30) / 100000
-#   }
-#   mu(p) + (y0 - mu(p)) * exp(-theta(p) * t^(1.0))
-# }
-
-evaluate_ode_solution <- function(t, p, b = 1, y0 = b) {
-  theta <- function(p) {
-    1 / p^1.2
-  }
-  mu <- function(p) {
-    3e-4 * (exp(p / 30) - 1)
-  }
-  b + mu(p) + (y0 - b - mu(p)) * exp(-theta(p) * t)
-}
-
-# width_default = 6
-# height_default = 3.3
-
 width_default = 3.1
 height_default = 2.6
-
-width_large = 8.4
-height_large = 5.5
 
 save_figure <- function(
   plot,
